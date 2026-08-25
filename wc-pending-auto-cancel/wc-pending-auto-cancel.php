@@ -2,14 +2,30 @@
 /**
  * Plugin Name: WooCommerce Pending Auto-Cancel
  * Description: Automatically cancels unpaid orders after a configurable number of hours per status (e.g., Pending payment, On hold).
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Muhammad Ahmed
  * License: GPL-2.0-or-later
  * Text Domain: wc-pending-auto-cancel
  * Requires Plugins: woocommerce
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ * WC requires at least: 6.0
+ * WC tested up to: 10.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+/**
+ * Declare compatibility with WooCommerce High-Performance Order Storage (HPOS)
+ * and Cart/Checkout Blocks. This plugin only touches orders through the WooCommerce
+ * CRUD layer (wc_get_orders() / WC_Order), so it is HPOS-safe.
+ */
+add_action( 'before_woocommerce_init', function() {
+    if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
+    }
+} );
 
 if ( ! class_exists( 'WCPAC_Plugin' ) ) :
 final class WCPAC_Plugin {
@@ -206,7 +222,7 @@ final class WCPAC_Plugin {
             $hours = absint( $o['hours'][ $status_key ] ?? 0 );
             if ( $hours < 1 ) continue;
 
-            $cutoff_ts  = current_time( 'timestamp', true ) - ( $hours * HOUR_IN_SECONDS ); // UTC
+            $cutoff_ts  = time() - ( $hours * HOUR_IN_SECONDS ); // UTC
             $cutoff_iso = gmdate( 'Y-m-d H:i:s', $cutoff_ts );
 
             $wc_status = 'wc-' . $status_key;
